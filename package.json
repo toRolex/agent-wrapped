@@ -1,0 +1,10 @@
+{
+  "name": "agent-wrapped",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local year in review for AI agents",
+  "bin": { "agent-wrapped": "./scripts/main.mjs" },
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node scripts/main.mjs", "demo": "node scripts/main.mjs --demo" },
+  "files": ["scripts", "assets", "SKILL.md", "SOURCES.md"]
+}

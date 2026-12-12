@@ -1,0 +1,9 @@
+agent-wrapped-????-*/
+reports/
+summary.json
+report.html
+.env*
+*.log
+*.jsonl
+node_modules/
+.DS_Store

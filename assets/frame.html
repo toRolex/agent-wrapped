@@ -1,0 +1,118 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>我的 AI 年度报告 · Agent Wrapped</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#000;color:#fff;font:500 14px system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+main{min-height:100svh;display:grid;place-items:center}
+button{border:0;background:none;font:inherit;color:inherit;cursor:pointer;padding:0;touch-action:manipulation}
+button:focus-visible,[tabindex]:focus-visible{outline:2px dashed currentColor;outline-offset:-2px}
+button:disabled{opacity:.35;cursor:default}
+[hidden]{display:none!important}
+#device{width:min(100%,56.25svh,480px);position:relative;container-type:inline-size}
+#stage{aspect-ratio:9/16;width:100%;position:relative;isolation:isolate;user-select:none;overflow:hidden}
+#progress{display:flex;height:5cqw;align-items:center;gap:.55cqw}
+#progress button{flex:1;height:100%;position:relative}
+#progress button:before,#progress i{content:"";position:absolute;left:0;right:0;height:.55cqw;top:48%;background:#fff4}
+#progress i{background:white;transform-origin:left}
+#top,#status,#actions,#summary header,#summary footer{display:flex;align-items:center;justify-content:space-between;font-size:3.45cqw}
+#top{height:13cqw;gap:5cqw}
+#top button,#status button,#summary header button,#summary footer button{min-height:10cqw}
+#pause svg,#music svg{width:3.6cqw;height:3.6cqw;fill:currentColor;vertical-align:middle}
+#music{margin-left:auto}
+#music svg{margin-right:2cqw}
+#view,#rack{position:relative;width:100%;aspect-ratio:3/4;cursor:pointer;touch-action:none}
+#view>svg,#rack img{display:block;width:100%;height:100%;pointer-events:none}
+#view text{white-space:pre}#view svg *{pointer-events:none}
+#status{height:22cqw;font-weight:600;gap:1cqw}
+#open{width:100%;font-size:4.45cqw;font-weight:800}
+#current{font:3.25cqw monospace}
+.nav{position:absolute;top:46%;width:44px;height:44px;font-size:27px}
+#next{left:calc(100% + 10px)}#prev{right:calc(100% + 10px)}
+@media(max-width:600px){.nav{display:none}#top,#status,#summary header,#summary footer,#actions{padding-inline:3cqw}}
+#summary{position:absolute;inset:0;background:#000}
+#summary header{height:12cqw}
+#rack{width:77cqw;margin:auto;touch-action:pan-y}
+#rack img{pointer-events:auto;user-select:auto;-webkit-touch-callout:default}
+#rack button{position:absolute;top:25%;height:50%;width:11cqw;font-size:6cqw}
+#older{right:100%}#newer{left:100%}
+#caption{text-align:center;font-size:3.5cqw;height:9cqw;line-height:9cqw}
+#actions button{font-size:4cqw;padding:3cqw 0;font-weight:700}
+#summary footer{height:12cqw}
+#themes{display:grid;grid-template-columns:repeat(5,1fr);gap:1.7cqw}
+#themes button{font-size:3cqw;line-height:7cqw}
+#themes img{display:block;width:100%;height:11cqw;object-fit:cover}
+#themes [aria-pressed=true] img{outline:2px solid white;outline-offset:-2px}
+#details{position:absolute;inset:0;z-index:5;background:#000;color:white;padding:0 6cqw 6cqw;overflow:auto;font-size:4cqw;line-height:1.65;user-select:text}
+#details h2{font-size:6.7cqw;margin:2cqw 0 5cqw}
+#details button{display:block;padding:3cqw 0}
+#details table{table-layout:fixed;overflow-wrap:anywhere;font-size:3.3cqw;width:100%;border-collapse:collapse}
+#details td:first-child{width:44%}#details td:last-child{text-align:right}#details td{padding:1.6cqw 0;border-bottom:1px solid #333}
+#details .jump{display:flex;gap:4cqw;align-items:baseline;font-size:4.5cqw;width:100%;text-align:left;border-top:1px solid #333}
+.jump b{font:700 3cqw monospace}#close{position:sticky;top:0;background:#000;width:100%;text-align:left;z-index:3}
+#msg{position:absolute;bottom:44%;left:50%;transform:translateX(-50%);background:#000;color:white;width:max-content;max-width:86%;padding:3cqw;font-size:4cqw;z-index:4}
+@keyframes lift{from{opacity:0;transform:translateY(15px)}}
+@keyframes grow{from{transform:scaleY(.005)}}
+@keyframes lengthen{from{transform:scaleX(0)}}
+@keyframes scaleIn{from{transform:scale(.05);opacity:0}}
+@keyframes trace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes door{from{transform:scale(1.18);opacity:.6}}
+@keyframes takeoff{from{transform:translate(-12%,8%) scale(1.25)}}
+@keyframes depth{from{transform:scale(1.34)}}
+@keyframes bloom{from{transform:scale(.64) rotate(44deg);opacity:0}}
+@keyframes silver{from{transform:translateY(30px) scale(.9);opacity:.1}}
+@keyframes rise{0%{opacity:0;transform:scale(.15)}48%{opacity:1;transform:scale(1.4)}100%{opacity:.75}}
+#view g[class]{transform-box:fill-box;transform-origin:center}
+.slide{animation:lift .38s both}
+.up,.lift{animation:lift .65s cubic-bezier(.17,.72,.19,1) both}
+#view .bar{animation:grow .88s cubic-bezier(.17,.67,.25,1) both;transform-origin:center bottom}
+#view .row{animation:lengthen .8s both;transform-origin:left}
+.scaleIn{animation:scaleIn .48s both}
+.trace{stroke-dasharray:1;animation:trace 1.35s ease-out both}
+.door{animation:door 3.6s ease-out both}.takeoff{animation:takeoff 2.4s ease-out both}
+.depth{animation:depth 3.6s ease-out both}.bloom{animation:bloom 1.8s ease-out both}
+.silver{animation:silver 1.15s both}.rise{animation:rise 2.6s both}
+.settled #view *{animation:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+@keyframes tape{0%{transform:translateY(-12px)}30%{transform:translateY(3px)}50%{transform:translateY(-1px)}}
+@keyframes launch{from{transform:translate(-4%,3%) scale(1.1)}}
+@keyframes focusIn{from{transform:scale(1.35);opacity:0}}
+@keyframes shine{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes diffuse{from{opacity:.1;transform:scale(1.14) translateX(3%)}}
+.tape{animation:tape .45s both}.launch{animation:launch .65s ease-out both}
+.focusIn{animation:focusIn .84s ease-out both}.shine{animation:shine .68s ease-out both}
+.diffuse{animation:diffuse .96s ease-out both}
+#view text{font-synthesis:none}
+</style></head>
+<body><main><div id="device">
+<button id="prev" class="nav" aria-label="上一页">‹</button>
+<div id="stage">
+<div id="progress"></div>
+<div id="top">
+<button id="chapters">☰　目录</button>
+<button id="choose" aria-label="切换报告风格"></button>
+<button id="music" aria-label="切换音乐"><svg viewBox="0 0 14 14"><path d="M1 5h2v8H1zm3.5-4h2v12h-2zM8 7h2v6H8zm3.5-4h2v10h-2z"/></svg><span>音乐 关</span></button>
+<button id="pause" hidden aria-label="暂停"></button></div>
+<div id="view" role="button" tabindex="0" aria-label="播放年度报告"></div>
+<div id="status"><button id="back">← 上一页</button><button id="open">点击有声播放 →</button><span id="current"></span><button id="forward">下一页 →</button></div>
+<div id="summary" hidden>
+<header><button id="return">← 返回</button><span>滑动选择原页</span><button id="source">数据明细</button></header>
+<div id="rack"><button id="older" aria-label="上一张">‹</button><img id="card" alt="我的年度报告" draggable="false"><button id="newer" aria-label="下一张">›</button></div>
+<div id="caption" aria-live="polite"></div>
+<div id="actions"><button id="share">分享这一页</button><button id="save">保存 PNG ↓</button></div>
+<footer><span>换个风格重看</span><button id="replay">↻ 原版重播</button></footer>
+<div id="themes"></div>
+</div>
+<aside id="details" hidden><button id="close">← 返回报告</button><div id="body"></div></aside>
+<div id="msg" hidden role="status"></div>
+</div>
+<button id="next" class="nav" aria-label="下一页">›</button>
+</div></main>
+<!-- FONT_NOTICES -->
+<script>
+const F=REPORT_FACTS
+const images=ART_DATA
+const fontRules=FONT_CSS
+/* JS */
+</script></body></html>

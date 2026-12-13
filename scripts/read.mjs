@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { lstat, readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 
-const ALL_SOURCES = ['codex', 'claude', 'pi', 'opencode', 'gemini', 'cursor'];
+export const ALL_SOURCES = ['codex', 'claude', 'pi', 'opencode', 'gemini', 'cursor', 'antigravity'];
 const ALLOWED_SOURCE_SET = new Set(ALL_SOURCES);
 
 const EDIT_TOOL_NAMES = new Set([
@@ -1397,6 +1397,205 @@ async function collectOpenCode(root, emit, stats) {
   }
 }
 
+const ANTIGRAVITY_APP_DIRS = ['antigravity', 'antigravity-cli', 'antigravity-ide', 'antigravity-acp'];
+const ANTIGRAVITY_LOG_CANDIDATES = [
+  'transcript_full.jsonl',
+  'transcript_full.jsonl.gz',
+  'transcript_full.jsonl.zst',
+  'transcript.jsonl',
+  'transcript.jsonl.gz',
+  'transcript.jsonl.zst',
+];
+
+function normalizeAntigravityModel(value) {
+  const model = normalizeModel(value);
+  if (!model) return null;
+  const cleaned = model
+    .replace(/-(?:tiered-)?(?:minimal|low|medium|high|xhigh)$/i, '')
+    .replace(/(?<!-extended)-thinking$/i, '');
+  return cleaned.length > 0 ? cleaned : null;
+}
+
+function extractAntigravityUserText(content) {
+  if (typeof content !== 'string') return extractUserText(content);
+  let text = content
+    .replace(/<ADDITIONAL_METADATA>[\s\S]*?<\/ADDITIONAL_METADATA>/g, '')
+    .replace(/<USER_SETTINGS_CHANGE>[\s\S]*?<\/USER_SETTINGS_CHANGE>/g, '');
+
+  const upperReq = text.match(/<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/);
+  if (upperReq) {
+    text = upperReq[1];
+  } else {
+    text = text.replace(/^\s*<USER_REQUEST>\s*/, '');
+  }
+
+  const lowerReq = text.match(/<user_request>([\s\S]*?)<\/user_request>/);
+  if (lowerReq) {
+    text = lowerReq[1];
+  } else if (text.includes('<t3_code_instructions>')) {
+    return null;
+  }
+
+  text = text
+    .replace(/<t3_code_instructions>[\s\S]*?<\/t3_code_instructions>/g, '')
+    .replace(/<runtime_info>[\s\S]*?<\/runtime_info>/g, '');
+
+  return extractUserText(text);
+}
+
+function collectAntigravityRecords(records, sessionKey, emit) {
+  const session = `antigravity:${sessionKey}`;
+  let currentModel = null;
+  const seenIds = new Set();
+
+  function emitUsage(rec, stepKey, at, model) {
+    const input = toNonNegInt(rec.input_tokens);
+    const cache = toNonNegInt(rec.cache_read_tokens);
+    const write = toNonNegInt(rec.cache_write_tokens ?? rec.cache_creation_tokens);
+    const think = toNonNegInt(rec.thinking_tokens ?? rec.reasoning_tokens);
+    const output = Math.max(toNonNegInt(rec.output_tokens), think);
+    const usageObj = { input, cache, write, output, think };
+    if (!hasAnyUsage(usageObj)) return;
+    const id = makeEventId('antigravity', sessionKey, 'usage', hashShort(stepKey));
+    if (seenIds.has(id)) return;
+    seenIds.add(id);
+    emit({
+      kind: 'usage',
+      session,
+      at,
+      id,
+      source: 'antigravity',
+      model: model || currentModel || 'unknown',
+      ...usageObj,
+    });
+  }
+
+  for (let i = 0; i < records.length; i += 1) {
+    const rec = records[i];
+    if (!rec || typeof rec !== 'object') continue;
+    const at = parseTimestamp(rec.created_at ?? rec.timestamp);
+    if (at === null) continue;
+    const stepKey =
+      Number.isInteger(rec.step_index) && rec.step_index >= 0
+        ? `step:${rec.step_index}`
+        : `idx:${i}:${at}`;
+
+    if (rec.type === 'USER_INPUT') {
+      if (
+        typeof rec.source === 'string' &&
+        rec.source.length > 0 &&
+        rec.source !== 'USER_EXPLICIT' &&
+        rec.source !== 'USER'
+      ) {
+        continue;
+      }
+      const text = extractAntigravityUserText(rec.content);
+      if (!text) continue;
+      const id = makeEventId('antigravity', sessionKey, 'prompt', hashShort(stepKey));
+      if (seenIds.has(id)) continue;
+      seenIds.add(id);
+      emit({ kind: 'prompt', session, at, id, source: 'antigravity', text });
+      continue;
+    }
+
+    if (rec.type === 'PLANNER_RESPONSE') {
+      const model = normalizeAntigravityModel(rec.model);
+      currentModel = model || currentModel;
+
+      const text = extractAssistantText(rec.content);
+      if (text) {
+        const id = makeEventId('antigravity', sessionKey, 'reply', hashShort(stepKey));
+        if (!seenIds.has(id)) {
+          seenIds.add(id);
+          emit({
+            kind: 'reply',
+            session,
+            at,
+            id,
+            source: 'antigravity',
+            text,
+            ...(model ? { model } : {}),
+          });
+        }
+      }
+
+      emitUsage(rec, stepKey, at, model);
+
+      if (Array.isArray(rec.tool_calls)) {
+        for (let t = 0; t < rec.tool_calls.length; t += 1) {
+          const tc = rec.tool_calls[t];
+          if (!tc || typeof tc !== 'object' || !isEditToolName(tc.name)) continue;
+          const tcKey =
+            (typeof tc.id === 'string' && tc.id.length > 0 && tc.id) ||
+            `${stepKey}:edit:${t}`;
+          const id = makeEventId('antigravity', sessionKey, 'edit', hashShort(tcKey));
+          if (seenIds.has(id)) continue;
+          seenIds.add(id);
+          emit({ kind: 'edit', session, at, id, source: 'antigravity' });
+        }
+      }
+      continue;
+    }
+
+    if (rec.type === 'CHECKPOINT') {
+      emitUsage(rec, stepKey, at, normalizeAntigravityModel(rec.model));
+    }
+  }
+}
+
+async function collectAntigravity(root, emit, stats) {
+  const geminiRoot = path.join(root, '.gemini');
+  if (!(await safeDirExists(geminiRoot))) return;
+
+  for (const appDirName of ANTIGRAVITY_APP_DIRS) {
+    const appDir = path.join(geminiRoot, appDirName);
+    if (!(await safeSubdirNoSymlink(appDir, stats))) continue;
+
+    const brainDir = path.join(appDir, 'brain');
+    if (!(await safeSubdirNoSymlink(brainDir, stats))) continue;
+
+    let convEntries;
+    try {
+      convEntries = await readdir(brainDir, { withFileTypes: true });
+    } catch {
+      stats.skipped += 1;
+      continue;
+    }
+    convEntries.sort((a, b) => a.name.localeCompare(b.name));
+
+    for (const entry of convEntries) {
+      const convDir = path.join(brainDir, entry.name);
+      if (!(await safeSubdirNoSymlink(convDir, stats))) continue;
+
+      const sysGenDir = path.join(convDir, '.system_generated');
+      if (!(await safeSubdirNoSymlink(sysGenDir, stats))) continue;
+
+      const logsDir = path.join(sysGenDir, 'logs');
+      if (!(await safeSubdirNoSymlink(logsDir, stats))) continue;
+
+      let logEntries;
+      try {
+        logEntries = await readdir(logsDir, { withFileTypes: true });
+      } catch {
+        stats.skipped += 1;
+        continue;
+      }
+      const present = new Set(logEntries.map((e) => e.name));
+
+      for (const candidate of ANTIGRAVITY_LOG_CANDIDATES) {
+        if (!present.has(candidate)) continue;
+        const filePath = path.join(logsDir, candidate);
+        const content = await readTextFile(filePath, stats);
+        if (content === null) continue;
+        stats.files += 1;
+        const records = parseJsonLines(content, stats);
+        collectAntigravityRecords(records, entry.name, emit);
+        break;
+      }
+    }
+  }
+}
+
 const COLLECTORS = {
   codex: collectCodex,
   claude: collectClaude,
@@ -1404,6 +1603,7 @@ const COLLECTORS = {
   gemini: collectGemini,
   cursor: collectCursor,
   opencode: collectOpenCode,
+  antigravity: collectAntigravity,
 };
 
 export async function collect({ home, roots = [], sources, emit } = {}) {

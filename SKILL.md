@@ -1,6 +1,6 @@
 ---
 name: agent-wrapped
-description: 在用户电脑上读取本地 Codex、Claude Code、Pi、Gemini CLI 等工具的历史文件，生成可离线播放的中文 AI 年报与可保存的分享图。
+description: 在用户电脑上读取本地 Codex、Claude Code、Pi、Gemini CLI、Antigravity 等工具的历史文件，生成可离线播放的中文 AI 年报与可保存的分享图。
 ---
 
 # 生成我的 AI 年报

@@ -4,7 +4,7 @@ import {writeFileSync,mkdirSync,mkdtempSync} from 'node:fs'
 import {resolve,join} from 'node:path'
 import {parseArgs} from 'node:util'
 import {createYear} from './year.mjs'
-import {collect} from './read.mjs'
+import {ALL_SOURCES,collect} from './read.mjs'
 import {demo} from './sample.mjs'
 import {render} from './render.mjs'
 
@@ -38,7 +38,7 @@ async function main(){
  const name=label(args.name,12)||(args.demo?'演示用户':'我')
  const title=label(args.title,8),note=label(args.note,30)
  const sources=args.source?.split(',')
- if(sources?.some(s=>!['codex','claude','pi','gemini','opencode','cursor'].includes(s)))throw new Error('未知来源。请用 codex,claude,pi,gemini,opencode,cursor 中的名称。')
+ if(sources?.some(s=>!ALL_SOURCES.includes(s)))throw new Error('未知来源。请用 '+ALL_SOURCES.join(',')+' 中的名称。')
  const [home,...roots]=(args.home??[homedir()]).map(dir=>resolve(dir))
  const stats=createYear(year)
  if(args.demo)demo(stats.emit,year)

@@ -59,7 +59,8 @@ function countUsage(record,stat,tables){
  stat.input+=input;stat.cache+=cache;stat.write+=write;stat.output+=output;stat.think+=think
  stat.n++;stat.total+=total
  stat.daily[day(at)]=(stat.daily[day(at)]||0)+total
- const rate=rates[model]||rates[model.replace(/-20\d\d-\d\d-\d\d$/,'')]
+ const base=model.replace(/-20\d\d-\d\d-\d\d$/,'')
+ const rate=rates[model]||rates[base]||rates[base+'-preview']
  if(!rate||amounts.some((v,i)=>v>0&&rate[i]==null)){
   stat.unpriced+=total;entry.missing+=total
   return null

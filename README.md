@@ -18,7 +18,7 @@
 
 ## 能统计什么
 
-- Codex、Claude Code、Pi、Gemini CLI 的本地记录，以及部分 Cursor 和 OpenCode 文件导出。详见 [支持范围和计算方式](SOURCES.md)。
+- Codex、Claude Code、Pi、Gemini CLI、Antigravity 的本地记录，以及部分 Cursor 和 OpenCode 文件导出。详见 [支持范围和计算方式](SOURCES.md)。
 - 活跃日、常用短句、口头禅、消息时段、模型组合、Token、缓存、API 等价费用、并发与项目线索。报告按可用记录选页，各人的页数可能不同。
 - 仅有网页版聊天、云端历史或客户端数据库时无法直接统计。缺失记录不能还原，费用是参考价折算。
 

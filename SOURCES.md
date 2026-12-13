@@ -10,8 +10,9 @@
 | gemini | `.gemini/tmp/*/chats` | Gemini CLI 会话 JSON |
 | cursor | `.cursor/exports`、`.cursor/agent-transcripts`、`.cursor/projects/*/agent-transcripts` | 有时间戳的 JSON 或 JSONL 部分格式 |
 | opencode | `.local/share/opencode/storage`、`.local/share/opencode/exports` | 旧版分文件存储及部分 JSON 导出 |
+| antigravity | `.gemini/antigravity/brain/*/.system_generated/logs`（及 `antigravity-cli`、`antigravity-ide`、`antigravity-acp`） | `transcript_full.jsonl` 优先，缺省读 `transcript.jsonl`，不读取数据库 |
 
-前三项支持 .jsonl.gz。读取 .jsonl.zst 需要 Node.js 自带 Zstandard 支持。建议使用 Node.js 24 或更高版本。程序跳过无法解压的文件和超过 256 MiB 的解压结果。
+codex、claude、pi 和 antigravity 支持 .jsonl.gz。读取 .jsonl.zst 需要 Node.js 自带 Zstandard 支持。建议使用 Node.js 24 或更高版本。程序跳过无法解压的文件和超过 256 MiB 的解压结果。
 
 只用网页聊天、历史记录已删除、仅有 SQLite 或客户端尚未导出文件时，可能没有可读记录。暂不读取 ChatGPT 网页历史、数据库、屏幕或其他服务。文件格式、子会话和存档差异可能导致漏计或重计。工作目录名不会写入结果。
 

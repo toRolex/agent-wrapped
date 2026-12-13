@@ -22,3 +22,14 @@ test('usage, midnight, overlap, last day and duplicates',()=>{
  assert.deepEqual(f.sentences,[['继续',2]])
  assert(!JSON.stringify(f).includes('private detail'))
 })
+test('preview fallback prices antigravity-normalized gemini models',()=>{
+ const y=createYear(2026)
+ const at=Date.parse('2026-05-01T10:00:00Z')
+ y.emit({kind:'usage',session:'antigravity:s1',id:'u1',at,model:'gemini-3.1-pro',input:1_000_000,cache:1_000_000,write:0,output:1_000_000,think:0})
+ y.emit({kind:'usage',session:'antigravity:s1',id:'u2',at:at+1000,model:'gemini-3-flash',input:1_000_000,cache:0,write:0,output:1_000_000,think:0})
+ const f=y.finish()
+ assert.equal(f.unpriced,0)
+ // gemini-3.1-pro -> gemini-3.1-pro-preview [2, 0.2, null, 12] = 14.2
+ // gemini-3-flash -> gemini-3-flash-preview [0.5, 0.05, null, 3] = 3.5
+ assert(Math.abs(f.usd-17.7)<1e-9, `expected usd ~17.7, got ${f.usd}`)
+})
